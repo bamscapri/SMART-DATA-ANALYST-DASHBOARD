@@ -101,17 +101,21 @@ export const Sidebar: React.FC = () => {
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] transition-theme">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--accent-caramel)] flex items-center justify-center text-[var(--text-on-primary)] shadow-sm shrink-0">
-              <Sparkles className="w-4.5 h-4.5" />
+        <div className="min-h-16 py-2 px-3.5 flex items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-sidebar)] transition-theme">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FFFDF9] border border-[var(--border-color)] flex items-center justify-center p-0.5 shadow-sm shrink-0 overflow-hidden">
+              <img
+                src="/assets/aistudio/background-removed__1__aab7e3a7.png"
+                alt="Logo Yayasan Al Hasra"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-semibold tracking-wider text-[var(--color-primary)] uppercase truncate">
+              <div className="text-[10px] font-semibold tracking-wider text-[var(--color-primary)] uppercase leading-tight">
                 Yayasan Al Hasra
               </div>
-              <div className="text-sm font-bold tracking-tight leading-tight text-[var(--text-main)] truncate">
-                AL HASRA SPMI DIGITAL
+              <div className="text-[13px] font-bold tracking-tight leading-snug text-[var(--text-main)]">
+                DASHBOARD SPMI
               </div>
             </div>
           </div>

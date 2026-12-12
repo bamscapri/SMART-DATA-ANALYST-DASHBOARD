@@ -35,7 +35,6 @@ import {
   CheckCircle2,
   ListChecks,
   FileText,
-  ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
 
@@ -362,12 +361,16 @@ export const ExecutiveSummaryModule: React.FC = () => {
         {/* Formal Institutional Letterhead */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-[var(--accent-caramel)] pb-5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--accent-caramel)] flex items-center justify-center text-[var(--text-on-primary)] font-bold shadow-xs shrink-0">
-              {isSpmiMode ? <ShieldCheck className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+            <div className="w-12 h-12 rounded-xl bg-[#FFFDF9] border border-[var(--border-color)] flex items-center justify-center p-0.5 shadow-xs shrink-0 overflow-hidden">
+              <img
+                src="/assets/aistudio/background-removed__1__aab7e3a7.png"
+                alt="Logo Yayasan Al Hasra"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div>
               <div className="text-xs font-bold text-[var(--color-primary)] uppercase tracking-widest">
-                {isSpmiMode ? 'YAYASAN AL HASRA — AL HASRA SPMI DIGITAL' : 'SMART AI DECISION SYSTEM'}
+                {isSpmiMode ? 'YAYASAN AL HASRA — DASHBOARD SPMI' : 'SMART AI DECISION SYSTEM'}
               </div>
               <div className="text-lg font-black text-[var(--text-main)] tracking-tight print:text-black">
                 {isSpmiMode && spmiReport
