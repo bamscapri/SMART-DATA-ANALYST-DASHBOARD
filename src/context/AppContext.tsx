@@ -148,6 +148,8 @@ interface AppContextType {
   resetPasswordSupabase: (newPassword: string) => Promise<AuthActionResult>;
   saveProfileChanges: (fullName: string, company: string) => Promise<{ success: boolean; message: string }>;
   hasGeminiKey: boolean;
+  preselectedReportType: string | null;
+  setPreselectedReportType: (reportType: string | null) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -178,7 +180,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const saved = localStorage.getItem('smart_ai_datasets');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const existingIds = new Set(parsed.map((d: StoredDataset) => d.id));
+          const missingSeeds = SEED_DATASETS.filter(s => !existingIds.has(s.id));
+          // Ensure Al Hasra SPMI dataset sits first when newly introduced
+          const spmiSeed = missingSeeds.find(s => s.id === 'ds_alhasra_spmi_2025');
+          const otherMissing = missingSeeds.filter(s => s.id !== 'ds_alhasra_spmi_2025');
+          return spmiSeed ? [spmiSeed, ...parsed, ...otherMissing] : [...parsed, ...otherMissing];
+        }
       } catch {
         return SEED_DATASETS;
       }
@@ -187,42 +197,45 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   const [selectedDatasetId, setSelectedDatasetId] = useState<string>(() => {
-    return datasets[0]?.id || 'ds_retail_2024';
+    return datasets[0]?.id || 'ds_alhasra_spmi_2025';
   });
 
   const { darkMode, toggleDarkMode } = useTheme();
-  const [activeSheet, setActiveSheetState] = useState<string>('Transactions_2024');
+  const [activeSheet, setActiveSheetState] = useState<string>(
+    () => datasets[0]?.activeSheet || datasets[0]?.sheets?.[0]?.name || 'Capaian_Indikator_SPMI'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastNotification[]>([]);
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
+  const [preselectedReportType, setPreselectedReportType] = useState<string | null>(null);
 
   const [activityLogs, setActivityLogs] = useState<ActivityLogItem[]>([
     {
       id: generateUniqueId('log-init'),
       timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
-      userName: 'Director of Analytics',
+      userName: 'Koordinator SPMI Yayasan Al Hasra',
       action: 'LOAD_DATASET',
-      entityType: 'Dataset',
-      entityName: 'Nusantara Retail Sales 2024',
-      details: 'Loaded 26 sales transactions across 8 provinces',
+      entityType: 'SPMI Dataset',
+      entityName: 'Al Hasra SPMI Digital - Evaluasi Mutu & Audit Internal',
+      details: 'Memuat rekord terverifikasi Yayasan, SMP, SMA, SMK, & Islamic Center (Unit Program Yayasan)',
     },
     {
       id: generateUniqueId('log-init'),
       timestamp: new Date(Date.now() - 3600000 * 1.5).toISOString(),
-      userName: 'Senior Data Scientist',
-      action: 'AI_QUERY',
-      entityType: 'AI Analyst',
-      entityName: 'Revenue Trend Analysis',
-      details: 'Prompted automated correlation on marketing channels',
+      userName: 'Auditor Mutu Unit Al Hasra',
+      action: 'VALIDATION_GATE',
+      entityType: 'Data Quality',
+      entityName: 'Gerbang Validasi 7-Tahap SPMI',
+      details: 'Mengecualikan rekord Draft/Pending Verification dari kalkulasi KPI resmi',
     },
     {
       id: generateUniqueId('log-init'),
       timestamp: new Date(Date.now() - 3600000).toISOString(),
-      userName: 'Director of Analytics',
-      action: 'RUN_FORECAST',
-      entityType: 'Forecasting',
-      entityName: 'Revenue 90-Day Projections',
-      details: 'Evaluated Linear Regression with R² = 0.94',
+      userName: 'Koordinator SPMI Yayasan Al Hasra',
+      action: 'AUDIT_REVIEW',
+      entityType: 'Audit Mutu Internal',
+      entityName: 'Evaluasi Tindak Lanjut (RTL) Unit',
+      details: 'Pemantauan indikator prioritas dan temuan mayor lintas unit Al Hasra',
     },
   ]);
 
@@ -1015,6 +1028,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         resetPasswordSupabase,
         saveProfileChanges,
         hasGeminiKey,
+        preselectedReportType,
+        setPreselectedReportType,
       }}
     >
       {children}

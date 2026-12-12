@@ -29,6 +29,8 @@ import { BiChartPanel, BiContextMenu, ContextMenuTarget } from './BiChartPanel';
 import { BiGeoMap } from './BiGeoMap';
 import { BiDataTablePanel } from './BiDataTablePanel';
 import { BiAiAnalysisModal } from './BiAiAnalysisModal';
+import { SpmiDashboard } from '../spmi/SpmiDashboard';
+import { extractSpmiRawFromDatasetRows } from '../../utils/spmiAnalytics';
 import {
   ResponsiveContainer,
   BarChart,
@@ -87,6 +89,11 @@ export const OverviewDashboard: React.FC = () => {
   const rawRows = selectedDataset?.data || [];
   const datasetId = selectedDataset?.id || 'none';
   const datasetName = selectedDataset?.name || 'Dataset Aktif';
+  const isSpmiDataset = useMemo(
+    () => datasetId === 'ds_alhasra_spmi_2025' || extractSpmiRawFromDatasetRows(rawRows).length > 0,
+    [datasetId, rawRows]
+  );
+  const [forceCustomBi, setForceCustomBi] = useState<boolean>(false);
 
   // Detect schema once per dataset/sheet change
   const schema = useMemo(() => detectBiSchema(rawRows, currentStats), [rawRows, currentStats]);
@@ -137,6 +144,7 @@ export const OverviewDashboard: React.FC = () => {
 
   // Reset filters and drill states cleanly when dataset or sheet changes
   useEffect(() => {
+    setForceCustomBi(false);
     const fresh = createEmptyFilterState(schema);
     setDraftFilters(fresh);
     setAppliedFilters(fresh);
@@ -471,8 +479,32 @@ export const OverviewDashboard: React.FC = () => {
     );
   }
 
+  // Render Al Hasra SPMI Digital Institutional Dashboard by default for SPMI datasets
+  if (isSpmiDataset && !forceCustomBi) {
+    return (
+      <SpmiDashboard
+        onSwitchToCustomBi={() => setForceCustomBi(true)}
+        hasCustomDatasetOption
+      />
+    );
+  }
+
   return (
     <div id="bi-dashboard-root" className="p-4 sm:p-5 space-y-3.5 max-w-[1680px] mx-auto">
+      {isSpmiDataset && forceCustomBi && (
+        <div className="rounded-xl surface-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[var(--text-secondary)]">
+            Sedang melihat dataset SPMI dalam mode <strong className="text-[var(--text-main)]">Exploratory BI</strong>.
+          </span>
+          <button
+            type="button"
+            onClick={() => setForceCustomBi(false)}
+            className="px-3 py-1 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-[var(--text-on-primary)] font-semibold cursor-pointer"
+          >
+            Kembali ke Dashboard SPMI Al Hasra
+          </button>
+        </div>
+      )}
       {/* Enterprise BI Header */}
       <BiDashboardHeader
         datasetName={datasetName}

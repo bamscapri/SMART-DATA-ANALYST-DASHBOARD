@@ -15,8 +15,11 @@ import {
 } from './biDashboard';
 import { SEED_DATASETS } from '../data/seedDatasets';
 
+const getRetailDataset = () => SEED_DATASETS.find(d => d.id === 'ds_retail_2024')!;
+const getSaasDataset = () => SEED_DATASETS.find(d => d.id === 'ds_saas_metrics')!;
+
 test('detectBiSchema identifies sales retail dataset accurately including geoCol and hierarchy', () => {
-  const retailRows = SEED_DATASETS[0].sheets![0].data;
+  const retailRows = getRetailDataset().sheets![0].data;
   const schema = detectBiSchema(retailRows);
 
   assert.equal(schema.domain, 'sales');
@@ -31,7 +34,7 @@ test('detectBiSchema identifies sales retail dataset accurately including geoCol
 });
 
 test('detectBiSchema identifies SaaS dataset and safely reports non-geo alternative', () => {
-  const saasRows = SEED_DATASETS[1].data;
+  const saasRows = getSaasDataset().data;
   const schema = detectBiSchema(saasRows);
 
   assert.equal(schema.domain, 'saas');
@@ -45,7 +48,7 @@ test('detectBiSchema identifies SaaS dataset and safely reports non-geo alternat
 });
 
 test('applyBiFilters filters non-destructively by facet, date range, crossFilter, and category drill without mutating rows', () => {
-  const retailRows = SEED_DATASETS[0].sheets![0].data;
+  const retailRows = getRetailDataset().sheets![0].data;
   const originalSnapshot = JSON.stringify(retailRows);
   const schema = detectBiSchema(retailRows);
   const filters = createEmptyFilterState(schema);
@@ -74,7 +77,7 @@ test('applyBiFilters filters non-destructively by facet, date range, crossFilter
 });
 
 test('all visualization builders produce coherent, non-empty aggregations for retail dataset', () => {
-  const retailRows = SEED_DATASETS[0].sheets![0].data;
+  const retailRows = getRetailDataset().sheets![0].data;
   const schema = detectBiSchema(retailRows);
 
   const kpis = buildBiKpis(retailRows, retailRows, schema);
@@ -113,7 +116,7 @@ test('all visualization builders produce coherent, non-empty aggregations for re
 });
 
 test('non-dated Regional_Summary sheet produces valid fallback charts without crashing', () => {
-  const summaryRows = SEED_DATASETS[0].sheets![1].data;
+  const summaryRows = getRetailDataset().sheets![1].data;
   const schema = detectBiSchema(summaryRows);
 
   assert.equal(schema.dateCol, null);

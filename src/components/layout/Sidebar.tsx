@@ -50,7 +50,7 @@ export const Sidebar: React.FC = () => {
     {
       title: 'Core Platform',
       items: [
-        { id: 'overview', label: 'Overview Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+        { id: 'overview', label: 'Dashboard SPMI', icon: <LayoutDashboard className="w-4 h-4" /> },
         { id: 'upload', label: 'Upload Dataset', icon: <UploadCloud className="w-4 h-4" />, badge: 'Multi' },
         { id: 'datasets', label: 'My Datasets', icon: <Database className="w-4 h-4" /> },
         { id: 'explorer', label: 'Data Explorer', icon: <TableProperties className="w-4 h-4" /> }
@@ -108,10 +108,10 @@ export const Sidebar: React.FC = () => {
             </div>
             <div className="min-w-0">
               <div className="text-[10px] font-semibold tracking-wider text-[var(--color-primary)] uppercase truncate">
-                Enterprise BI
+                Yayasan Al Hasra
               </div>
               <div className="text-sm font-bold tracking-tight leading-tight text-[var(--text-main)] truncate">
-                SMART AI ANALYST
+                AL HASRA SPMI DIGITAL
               </div>
             </div>
           </div>

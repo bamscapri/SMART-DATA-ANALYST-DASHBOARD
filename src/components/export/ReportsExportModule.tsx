@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { exportToCsv, exportToExcel } from '../../utils/exportUtils';
+import { SPMI_REPORT_TEMPLATES, SpmiReportType } from '../../utils/spmiReports';
+import { extractSpmiRawFromDatasetRows } from '../../utils/spmiAnalytics';
 import {
   FileText,
   Download,
@@ -8,11 +10,33 @@ import {
   FileCode,
   Image,
   CheckCircle2,
-  Database
+  Database,
+  ArrowRight,
+  ShieldCheck,
 } from 'lucide-react';
 
 export const ReportsExportModule: React.FC = () => {
-  const { selectedDataset, currentStats, addToast, setCurrentView } = useApp();
+  const {
+    selectedDataset,
+    currentStats,
+    addToast,
+    setCurrentView,
+    setPreselectedReportType,
+  } = useApp();
+
+  const isSpmiMode = useMemo(() => {
+    if (!selectedDataset) return false;
+    return (
+      selectedDataset.id === 'ds_alhasra_spmi_2025' ||
+      extractSpmiRawFromDatasetRows(selectedDataset.data || []).length > 0
+    );
+  }, [selectedDataset]);
+
+  const handleOpenReportTemplate = (reportType: SpmiReportType) => {
+    setPreselectedReportType(reportType);
+    setCurrentView('summary');
+    addToast('info', `Membuka ${reportType}`, 'Dokumen terverifikasi siap dicetak atau disimpan.');
+  };
 
   const handleExportCsv = () => {
     if (!selectedDataset?.data) return;
@@ -22,29 +46,30 @@ export const ReportsExportModule: React.FC = () => {
 
   const handleExportExcel = () => {
     if (!selectedDataset?.data) return;
-    exportToExcel(selectedDataset.data, 'Analytics', `${selectedDataset.name}.xlsx`);
+    exportToExcel(selectedDataset.data, 'SPMI_Data', `${selectedDataset.name}.xlsx`);
     addToast('success', 'Excel Berhasil Diunduh');
   };
 
   const handleExportPdf = () => {
+    setPreselectedReportType(isSpmiMode ? 'Ringkasan Eksekutif Yayasan' : null);
     setCurrentView('summary');
-    addToast('info', 'Membuka Template PDF Eksekutif');
+    addToast('info', 'Membuka Template PDF Laporan Resmi');
   };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="p-6 max-w-6xl mx-auto space-y-6">
       <div>
         <h1 className="text-xl font-bold text-[var(--text-main)] flex items-center gap-2">
           <FileText className="w-5 h-5 text-[var(--color-primary)]" />
-          <span>Pusat Laporan & Ekspor Data (Reports & Export Center)</span>
+          <span>Pusat Laporan Resmi SPMI &amp; Ekspor Data</span>
         </h1>
         <p className="text-xs text-[var(--text-secondary)] mt-1">
-          Unduh hasil pengolahan data, laporan ringkasan eksekutif C-Level, file tabular Excel multi-sheet, dan raw CSV.
+          Pilih salah satu dari 8 format laporan resmi Bahasa Indonesia Yayasan Al Hasra atau ekspor dataset terverifikasi ke PDF, Excel, CSV, dan PNG.
         </p>
       </div>
 
       {/* Dataset Selection Summary */}
-      <div className="p-4 rounded-xl surface-card flex items-center justify-between text-xs gap-4">
+      <div className="p-4 rounded-xl surface-card flex flex-wrap items-center justify-between text-xs gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div
             className="p-2 rounded-lg text-[var(--color-primary)] shrink-0"
@@ -55,14 +80,54 @@ export const ReportsExportModule: React.FC = () => {
           <div className="min-w-0">
             <div className="font-bold text-[var(--text-main)] truncate">{selectedDataset?.name}</div>
             <div className="text-[var(--text-secondary)] text-[11px] tabular-nums">
-              {selectedDataset?.data?.length || 0} Baris Observasi · {currentStats.colCount} Kolom
+              {selectedDataset?.data?.length || 0} Baris Observasi · {currentStats.colCount} Kolom · Sumber Tervalidasi
             </div>
           </div>
         </div>
 
-        <span className="text-[11px] font-semibold text-[var(--color-success)] shrink-0">
-          Ready for Distribution
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-success)] shrink-0">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Siap Didistribusikan (Verified Gate)</span>
         </span>
+      </div>
+
+      {/* 8 Official Indonesian SPMI Report Types */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[var(--text-main)]">
+            8 Jenis Laporan Resmi Al Hasra SPMI Digital (Bahasa Indonesia)
+          </h2>
+          <span className="text-[11px] text-[var(--text-secondary)]">
+            Dilengkapi tabel, grafik target vs aktual, periode pelaporan, sumber data, dan rekomendasi penasihat
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {SPMI_REPORT_TEMPLATES.map(tpl => (
+            <button
+              key={tpl.type}
+              type="button"
+              onClick={() => handleOpenReportTemplate(tpl.type)}
+              className="p-4 rounded-xl surface-card hover:border-[var(--accent-caramel)] hover:bg-[var(--bg-caramel-soft)]/50 transition-theme text-left flex flex-col justify-between gap-3 cursor-pointer"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[var(--color-primary)] uppercase tracking-wide">
+                  <span>{tpl.cadence}</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </div>
+                <div className="text-xs font-bold text-[var(--text-main)] leading-snug">
+                  {tpl.type}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {tpl.subtitle}
+                </p>
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)] pt-2 border-t border-[var(--border-color)]">
+                Sasaran: <span className="font-semibold text-[var(--text-main)]">{tpl.audience}</span>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 4 Core Export Cards */}
@@ -78,20 +143,20 @@ export const ReportsExportModule: React.FC = () => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-[var(--text-main)]">
-                Laporan Eksekutif PDF (Executive Report)
+                Laporan Resmi SPMI / Eksekutif PDF
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                Dokumen formal standar Dewan Direksi mencakup ringkasan eksekutif, tabel KPI, temuan utama, hasil peramalan statistik, dan rekomendasi strategis.
+                Dokumen formal standar Yayasan Al Hasra mencakup tabel perbandingan antar-unit, grafik capaian, temuan audit, RTL overdue, dan rekomendasi strategis.
               </p>
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] space-y-1">
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-                <span>Format Standar Presentasi Manajemen (A4)</span>
+                <span>Mendukung 8 Jenis Laporan Resmi Bahasa Indonesia</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-                <span>Bahasa Indonesia Formal Profesional</span>
+                <span>Hanya Menghitung Rekord Terverifikasi (Zero Fabricated Numbers)</span>
               </div>
             </div>
           </div>
@@ -103,7 +168,7 @@ export const ReportsExportModule: React.FC = () => {
             className="w-full py-2.5 rounded-lg hover:opacity-90 text-[#FFFDF9] font-semibold text-xs transition-theme flex items-center justify-center gap-2 shadow-xs cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>Generate & Unduh PDF Report</span>
+            <span>Buka Generator &amp; Unduh PDF</span>
           </button>
         </div>
 
@@ -119,17 +184,17 @@ export const ReportsExportModule: React.FC = () => {
             <div>
               <h3 className="text-sm font-bold text-[var(--text-main)]">Spreadsheet Excel (.XLSX)</h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                Ekspor seluruh baris data aktual dan ringkasan statistik ke dalam format Microsoft Excel (.xlsx) dengan header terformat.
+                Ekspor seluruh baris data aktual dan ringkasan indikator mutu ke dalam format Microsoft Excel (.xlsx) dengan header terformat.
               </p>
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] space-y-1">
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-                <span>Kompatibel dengan Excel, Google Sheets, PowerBI</span>
+                <span>Kompatibel dengan Excel, Google Sheets, dan Audit Kerja</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--color-success)' }} />
-                <span>Preservasi Tipe Data Numerik & Tanggal</span>
+                <span>Preservasi Tipe Data Numerik &amp; Tanggal</span>
               </div>
             </div>
           </div>
@@ -159,7 +224,7 @@ export const ReportsExportModule: React.FC = () => {
                 Comma-Separated Values (CSV)
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                Format standar raw data dengan encoding UTF-8 BOM, ideal untuk pipeline machine learning, Python pandas, R, dan integrasi database eksternal.
+                Format standar raw data dengan encoding UTF-8 BOM, ideal untuk arsip database Supabase, audit eksternal, dan olah data lanjutan.
               </p>
             </div>
           </div>
@@ -188,7 +253,7 @@ export const ReportsExportModule: React.FC = () => {
                 Visualisasi Grafik (High-Res PNG)
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                Tangkapan visual resolusi tinggi (2x Retina) langsung dari modul Data Visualization, siap disematkan ke slide presentasi atau laporan.
+                Tangkapan visual resolusi tinggi (2x Retina) langsung dari modul Data Visualization, siap disematkan ke bahan Rapat Tinjauan Manajemen.
               </p>
             </div>
           </div>
@@ -198,7 +263,7 @@ export const ReportsExportModule: React.FC = () => {
             onClick={() => setCurrentView('visualization')}
             className="w-full py-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--bg-caramel-soft)] text-[var(--text-main)] border border-[var(--border-color)] font-semibold text-xs transition-theme flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Buka Modul Visualisasi & Download PNG</span>
+            <span>Buka Modul Visualisasi &amp; Download PNG</span>
           </button>
         </div>
       </div>

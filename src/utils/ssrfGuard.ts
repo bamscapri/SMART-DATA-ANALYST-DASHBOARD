@@ -200,9 +200,12 @@ export function detectSourceFormat(
   if (ct.includes('json') || cleanPath.endsWith('.json')) return 'json';
   if (ct.includes('csv') || cleanPath.endsWith('.csv') || cd.includes('.csv')) return 'csv';
 
-  // Google Sheets / export hints
-  if (cleanPath.includes('format=csv') || url.toLowerCase().includes('output=csv')) return 'csv';
-  if (cleanPath.includes('format=xlsx')) return 'xlsx';
+  // Google Sheets / export hints (in query string)
+  const lowerUrl = url.toLowerCase();
+  if (lowerUrl.includes('format=csv') || lowerUrl.includes('output=csv') || lowerUrl.includes('out:csv')) {
+    return 'csv';
+  }
+  if (lowerUrl.includes('format=xlsx')) return 'xlsx';
 
   return 'json';
 }

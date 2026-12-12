@@ -1,7 +1,15 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateUniqueId } from '../../utils/idGenerator';
 import { executeDeterministicQuery } from '../../utils/intelligenceEngine';
+import { AL_HASRA_SPMI_RECORDS } from '../../data/spmiData';
+import {
+  computeSpmiAnalytics,
+  extractSpmiRawFromDatasetRows,
+  formatSpmiNumber,
+  INITIAL_SPMI_FILTERS,
+} from '../../utils/spmiAnalytics';
+import { FormattedProse } from '../common/FormattedProse';
 import {
   BotMessageSquare,
   Send,
@@ -11,6 +19,7 @@ import {
   Check,
   HelpCircle,
   Table2,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface ChatMessage {
@@ -23,18 +32,51 @@ interface ChatMessage {
 }
 
 export const AiDataAnalyst: React.FC = () => {
-  const { selectedDataset, currentStats, intelligenceReport, logActivity, addToast } = useApp();
+  const { selectedDataset, currentStats, intelligenceReport, currentUser, logActivity, addToast } = useApp();
 
-  const buildWelcomeMessage = (): ChatMessage => ({
-    id: generateUniqueId('init'),
-    role: 'assistant',
-    content: `Halo! Saya adalah **Smart AI Data Analyst** terintegrasi dengan **Deterministic Analytical Engine** & Google Gemini.
+  const isSpmiMode = useMemo(() => {
+    if (!selectedDataset) return false;
+    return (
+      selectedDataset.id === 'ds_alhasra_spmi_2025' ||
+      extractSpmiRawFromDatasetRows(selectedDataset.data || []).length > 0
+    );
+  }, [selectedDataset]);
+
+  const spmiAnalytics = useMemo(() => {
+    if (!isSpmiMode) return null;
+    const extracted = extractSpmiRawFromDatasetRows(selectedDataset?.data || []);
+    const rows = extracted.length > 0 ? extracted : AL_HASRA_SPMI_RECORDS;
+    const authorizedScope = currentUser.role === 'admin' ? null : 'SMP Al Hasra';
+    return computeSpmiAnalytics(rows, INITIAL_SPMI_FILTERS, authorizedScope);
+  }, [isSpmiMode, selectedDataset?.data, currentUser.role]);
+
+  const buildWelcomeMessage = (): ChatMessage => {
+    if (isSpmiMode && spmiAnalytics) {
+      return {
+        id: generateUniqueId('init'),
+        role: 'assistant',
+        content: `Halo! Saya adalah **Integrated Data Analyst — Al Hasra SPMI Digital**.
+
+Saya siap menganalisis data Penjaminan Mutu Internal terverifikasi untuk cakupan: **${spmiAnalytics.organizationalScopeLabel}** (Periode: **${spmiAnalytics.reportingPeriodLabel}**).
+- **Rekord Resmi Tervalidasi:** **${spmiAnalytics.kpis.verifiedRecordsCount}** rekord *Verified* (${spmiAnalytics.kpis.excludedUnverifiedCount} rekord *Draft/Pending* dikecualikan dari KPI resmi; **${spmiAnalytics.kpis.missingRecordsCount}** nilai bernilai \`N/A\`).
+- **Klasifikasi Organisasi:** *Islamic Center Al Hasra* tercatat sebagai **Unit Program di bawah Yayasan Al Hasra**, bukan sekolah mandiri.
+
+Ajukan pertanyaan analisis SPMI — setiap jawaban disusun dalam **Format Analitis 12 Bagian** yang membedakan **Fakta Terukur, Interpretasi, Hipotesis Diagnostik, dan Prediksi**, serta tidak pernah mengarang angka.`,
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    return {
+      id: generateUniqueId('init'),
+      role: 'assistant',
+      content: `Halo! Saya adalah **Smart AI Data Analyst** terintegrasi dengan **Deterministic Analytical Engine** & Google Gemini.
 
 Saya telah memprofilkan dataset aktif **${selectedDataset?.name || 'Dataset'}** (${selectedDataset?.data?.length || 0} baris, ${currentStats.colCount} kolom, Data Quality Score: **${intelligenceReport.profile.quality.overallScore}/100**, Mode: **${intelligenceReport.analysisMode === 'document' ? 'Document Intelligence' : 'Structured Analytics'}**).
 
-Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawaban memadukan kalkulasi aktual di browser agar angka akurat dan bebas halusinasi.`,
-    timestamp: new Date().toISOString(),
-  });
+Silakan ajukan pertanyaan analisis dalam Bahasa Indonesia — setiap jawaban memadukan kalkulasi aktual agar angka akurat dan bebas halusinasi.`,
+      timestamp: new Date().toISOString(),
+    };
+  };
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => [buildWelcomeMessage()]);
   const [inputQuery, setInputQuery] = useState('');
@@ -44,22 +86,29 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
 
   useEffect(() => {
     setMessages([buildWelcomeMessage()]);
-  }, [selectedDataset?.id]);
+  }, [selectedDataset?.id, currentUser.role, isSpmiMode]);
 
-  const suggestedQuestions =
-    intelligenceReport.analysisMode === 'document'
-      ? [
-          'Apa ringkasan poin dan temuan terpenting dari dokumen ini?',
-          'Bagian atau tabel mana yang paling krusial dalam dokumen ini?',
-          'Rekomendasi tindakan apa yang perlu segera ditindaklanjuti?',
-        ]
-      : [
-          'Apa kesimpulan dan temuan paling krusial dari data ini?',
-          `Bagaimana perbandingan ${currentStats.numericCols[0] || 'metrik'} per ${currentStats.categoricalCols[0] || 'kategori'}?`,
-          'Apakah terdapat anomali atau outliers yang berisiko pada data?',
-          'Variabel apa yang memiliki korelasi terkuat dan apa implikasinya?',
-          'Bagaimana rekomendasi keputusan strategis berdasarkan hasil evaluasi?',
-        ];
+  const suggestedQuestions = isSpmiMode
+    ? [
+        'Bagaimana perbandingan capaian mutu antar unit (Yayasan, SMP, SMA, SMK, dan Islamic Center)?',
+        'Indikator standar mutu apa yang mengalami kesenjangan terbesar dan potensi akar masalahnya?',
+        'Daftar risiko CRITICAL/HIGH dan tindakan korektif (RTL) yang terlambat (overdue)?',
+        'Bagaimana dampak rekord Draft/Pending dan nilai N/A terhadap keakuratan laporan resmi?',
+        'Susun rekomendasi perbaikan terukur lengkap dengan target, tenggat waktu, dan penanggung jawab.',
+      ]
+    : intelligenceReport.analysisMode === 'document'
+    ? [
+        'Apa ringkasan poin dan temuan terpenting dari dokumen ini?',
+        'Bagian atau tabel mana yang paling krusial dalam dokumen ini?',
+        'Rekomendasi tindakan apa yang perlu segera ditindaklanjuti?',
+      ]
+    : [
+        'Apa kesimpulan dan temuan paling krusial dari data ini?',
+        `Bagaimana perbandingan ${currentStats.numericCols[0] || 'metrik'} per ${currentStats.categoricalCols[0] || 'kategori'}?`,
+        'Apakah terdapat anomali atau outliers yang berisiko pada data?',
+        'Variabel apa yang memiliki korelasi terkuat dan apa implikasinya?',
+        'Bagaimana rekomendasi keputusan strategis berdasarkan hasil evaluasi?',
+      ];
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -90,6 +139,24 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
       intelligenceReport
     );
 
+    const spmiSummary =
+      isSpmiMode && spmiAnalytics
+        ? {
+            reportingPeriodLabel: spmiAnalytics.reportingPeriodLabel,
+            organizationalScopeLabel: spmiAnalytics.organizationalScopeLabel,
+            userRole: currentUser.role,
+            validation: spmiAnalytics.validation,
+            kpis: spmiAnalytics.kpis,
+            unitComparisons: spmiAnalytics.unitComparisons,
+            standardComparisons: spmiAnalytics.standardComparisons,
+            diagnosticFindings: spmiAnalytics.diagnosticFindings,
+            predictiveAssessment: spmiAnalytics.predictiveAssessment,
+            risks: spmiAnalytics.risks.slice(0, 8),
+            recommendations: spmiAnalytics.recommendations.slice(0, 5),
+            narrative12SectionsMarkdown: spmiAnalytics.narrative12SectionsMarkdown,
+          }
+        : null;
+
     const intelligenceSummary = {
       analysisMode: intelligenceReport.analysisMode,
       dataPeriod: intelligenceReport.dataPeriod,
@@ -119,11 +186,13 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
           datasetName: selectedDataset?.name,
           schema: currentStats.columns,
           stats: currentStats,
-          sampleData: selectedDataset?.data?.slice(0, 15) || [],
+          sampleData: (selectedDataset?.data || []).slice(0, 15),
           query: text,
           history: messages.slice(-4).map(m => ({ role: m.role, content: m.content })),
           computedFacts: deterministicCtx.computedFactsMarkdown,
           intelligenceSummary,
+          isSpmiMode,
+          spmiSummary,
         }),
       });
 
@@ -133,32 +202,51 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
       }
 
       const data = await res.json();
+      const spmiUnitEvidence =
+        isSpmiMode && spmiAnalytics
+          ? spmiAnalytics.unitComparisons.map(u => ({
+              Unit: u.unitName,
+              Klasifikasi: u.classificationLabel,
+              Capaian_Pct: formatSpmiNumber(u.achievementPct, '%'),
+              Bukti_Lengkap: formatSpmiNumber(u.evidenceCompletePct, '%'),
+              Temuan_Audit: u.auditFindings,
+              RTL_Overdue: u.overdueActions,
+            }))
+          : undefined;
+
       const assistantMessage: ChatMessage = {
         id: generateUniqueId('ai-resp'),
         role: 'assistant',
         content: data.answer,
         timestamp: new Date().toISOString(),
-        intentSummary: deterministicCtx.intentSummary,
-        evidenceTable: deterministicCtx.evidenceTable,
+        intentSummary: isSpmiMode
+          ? `SPMI Terverifikasi (${spmiAnalytics?.kpis.verifiedRecordsCount || 0} Rekord)`
+          : deterministicCtx.intentSummary,
+        evidenceTable: isSpmiMode ? spmiUnitEvidence : deterministicCtx.evidenceTable,
       };
 
       setMessages(prev => [...prev, assistantMessage]);
       logActivity(
         'AI_ANALYSIS',
-        'AI Analyst',
+        isSpmiMode ? 'SPMI AI Analyst' : 'AI Analyst',
         selectedDataset?.name || 'Dataset',
         `Query: "${text.slice(0, 40)}..."`
       );
     } catch (err: any) {
       console.error(err);
+      const fallbackContent =
+        isSpmiMode && spmiAnalytics
+          ? `${spmiAnalytics.narrative12SectionsMarkdown}\n\n_(Catatan: Menampilkan analisis 12-bagian terverifikasi lokal untuk pertanyaan "${text}" karena koneksi server AI sedang fallback.)_`
+          : `### Hasil Analisis Deterministik (${selectedDataset?.name || 'Dataset'})\n\n${deterministicCtx.computedFactsMarkdown}\n\n_(Catatan: Koneksi AI server sedang fallback (${err.message}); angka di atas dihitung langsung dari data aktual.)_`;
+
       setMessages(prev => [
         ...prev,
         {
           id: generateUniqueId('ai-det-fallback'),
           role: 'assistant',
-          content: `### Hasil Analisis Deterministik (${selectedDataset?.name || 'Dataset'})\n\n${deterministicCtx.computedFactsMarkdown}\n\n_(Catatan: Koneksi AI server sedang fallback (${err.message}); angka di atas dihitung langsung dari data aktual.)_`,
+          content: fallbackContent,
           timestamp: new Date().toISOString(),
-          intentSummary: deterministicCtx.intentSummary,
+          intentSummary: isSpmiMode ? 'SPMI Terverifikasi' : deterministicCtx.intentSummary,
           evidenceTable: deterministicCtx.evidenceTable,
         },
       ]);
@@ -182,10 +270,19 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-[var(--text-main)] flex items-center gap-2">
             <BotMessageSquare className="w-5 h-5 text-[var(--color-primary)] shrink-0" />
-            <span className="truncate">AI Data Analyst & Conversational Intelligence</span>
+            <span className="truncate">
+              {isSpmiMode
+                ? 'Integrated Data Analyst — Al Hasra SPMI Digital'
+                : 'AI Data Analyst & Conversational Intelligence'}
+            </span>
           </h1>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Tanya jawab data interaktif dengan Deterministic Query Engine + Google Gemini API bebas halusinasi.
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5 flex items-center gap-1.5">
+            {isSpmiMode && <ShieldCheck className="w-3.5 h-3.5 text-[var(--color-success)] shrink-0" />}
+            <span>
+              {isSpmiMode
+                ? `Hanya menghitung rekord Verified (Draft/Pending dikecualikan) · Format 12 Bagian · Cakupan RBAC: ${currentUser.role === 'admin' ? 'Seluruh Yayasan Al Hasra' : 'Unit Terbatas'}`
+                : 'Tanya jawab data interaktif dengan Deterministic Query Engine + Google Gemini API bebas halusinasi.'}
+            </span>
           </p>
         </div>
 
@@ -246,7 +343,7 @@ Silakan ajukan pertanyaan analisis bisnis dalam Bahasa Indonesia — setiap jawa
                     : 'surface-card text-[var(--text-main)] rounded-tl-sm'
                 }`}
               >
-                <div className="whitespace-pre-wrap font-sans space-y-2">{msg.content}</div>
+                <FormattedProse text={msg.content} inverted={isUser} />
 
                 {/* Compact Evidence Table */}
                 {!isUser && msg.evidenceTable && msg.evidenceTable.length > 0 && (

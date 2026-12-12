@@ -1,3 +1,5 @@
+import { AL_HASRA_SPMI_ROWS } from './spmiData';
+
 export interface DocumentTableExtracted {
   id: string;
   title: string;
@@ -87,6 +89,34 @@ export interface StoredDataset {
 
 export const SEED_DATASETS: StoredDataset[] = [
   {
+    id: 'ds_alhasra_spmi_2025',
+    name: 'Al Hasra SPMI Digital - Evaluasi Mutu & Audit Internal (2024-2026)',
+    description:
+      'Dataset terverifikasi Sistem Penjaminan Mutu Internal (SPMI) Yayasan Al Hasra mencakup Yayasan, SMP, SMA, SMK, dan Islamic Center (Unit Program Yayasan) periode 2024/2025–2025/2026.',
+    fileName: 'al_hasra_spmi_evaluasi_mutu_2024_2026.xlsx',
+    fileType: 'xlsx',
+    fileSize: 384000,
+    uploadedAt: '2025-12-01T08:00:00Z',
+    activeSheet: 'Capaian_Indikator_SPMI',
+    sourceMeta: {
+      sourceType: 'seed',
+      extractedAt: '2025-12-01T08:00:00Z',
+      sheetCount: 2,
+      provenanceNote: 'Data resmi SPMI Yayasan Al Hasra (tabel spmi_indicator_achievements & spmi_audit_findings)',
+    },
+    sheets: [
+      {
+        name: 'Capaian_Indikator_SPMI',
+        data: AL_HASRA_SPMI_ROWS,
+      },
+      {
+        name: 'Rekord_Terverifikasi_Resmi',
+        data: AL_HASRA_SPMI_ROWS.filter(r => r.Status_Persetujuan === 'Verified'),
+      },
+    ],
+    data: AL_HASRA_SPMI_ROWS,
+  },
+  {
     id: 'ds_retail_2024',
     name: 'Nusantara Retail - Multi-Region Sales & Profitability',
     description: 'Catatan komprehensif transaksi penjualan retail seluruh Indonesia meliputi revenue, profit margin, kategori barang, dan channel pemasaran periode 2024-2025.',
@@ -168,5 +198,9 @@ export const SEED_DATASETS: StoredDataset[] = [
   }
 ];
 
-// Initialize primary data arrays
-SEED_DATASETS[0].data = SEED_DATASETS[0].sheets![0].data;
+// Initialize primary data arrays for all multi-sheet seed datasets
+SEED_DATASETS.forEach(ds => {
+  if (ds.sheets && ds.sheets.length > 0 && (!ds.data || ds.data.length === 0)) {
+    ds.data = ds.sheets[0].data;
+  }
+});

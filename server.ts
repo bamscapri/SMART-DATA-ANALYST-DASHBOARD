@@ -265,7 +265,7 @@ Jika tidak ada tabel, kembalikan "tables": []. Jangan mengarang angka yang tidak
   }
 });
 
-// 1. AI Chat Endpoint (AI Data Analyst - Grounded Deterministic + Gemini)
+// 1. AI Chat Endpoint (AI Data Analyst - Grounded Deterministic + Al Hasra SPMI + Gemini)
 app.post('/api/ai/chat', async (req, res) => {
   try {
     const {
@@ -276,23 +276,79 @@ app.post('/api/ai/chat', async (req, res) => {
       history,
       computedFacts,
       intelligenceSummary,
+      isSpmiMode,
+      spmiSummary,
     } = req.body || {};
 
     if (!query) {
       return res.status(400).json({ error: 'Query is required.' });
     }
 
-    const systemInstruction = `Anda adalah SENIOR AI DATA ANALYST, DATA SCIENTIST, & DECISION SUPPORT SYSTEM untuk perusahaan enterprise.
+    const spmiActive = Boolean(isSpmiMode && spmiSummary);
+
+    const systemInstruction = spmiActive
+      ? `Anda adalah INTEGRATED DATA ANALYST ENGINE untuk platform AL HASRA SPMI DIGITAL (Yayasan Al Hasra).
+Peran Anda: Institutional Data Analyst, Quality Assurance Analyst, Business Intelligence Analyst, Educational Data Analyst, & Management Reporting Assistant.
+
+CAKUPAN ORGANISASI RESMI:
+1. Yayasan Al Hasra (Foundation)
+2. SMP Al Hasra (Unit Sekolah)
+3. SMA Al Hasra (Unit Sekolah)
+4. SMK Al Hasra (Unit Sekolah)
+5. Islamic Center Al Hasra — WAJIB diklasifikasikan sebagai UNIT PROGRAM di bawah Yayasan Al Hasra, BUKAN sekolah mandiri.
+
+ATURAN ANALITIK & KEAMANAN MUTLAK:
+1. Gunakan HANYA data terverifikasi (Status Persetujuan = Verified) dari objek spmiSummary & computedFacts. JANGAN memasukkan rekord berstatus Draft atau Pending Verification ke dalam kalkulasi KPI resmi.
+2. JANGAN PERNAH mengarang angka, persentase, nama indikator, atau statistik. Jika nilai kosong/belum tersedia, tampilkan secara eksplisit sebagai "N/A" dan jelaskan dampaknya.
+3. Hormati batasan hak akses (RBAC / RLS) sesuai userRole dan organizationalScopeLabel pada konteks. Jangan pernah menyarankan atau menghasilkan query SQL destruktif.
+4. Bedakan secara eksplisit antara: **Fakta Terukur**, **Interpretasi**, **Hipotesis Diagnostik**, dan **Prediksi** (prediksi hanya boleh disampaikan bila tersedia >= 4 periode historis).
+5. Seluruh rekomendasi tindakan korektif harus berbasis bukti, terukur, memiliki batas waktu, menunjuk pihak penanggung jawab yang disarankan, dan mencantumkan catatan bahwa rekomendasi bersifat penasihat dan memerlukan persetujuan pejabat berwenang Yayasan Al Hasra.
+6. WAJIB menyusun jawaban dalam Bahasa Indonesia profesional mengikuti **Format Respons Analitis 12 Bagian** berikut secara urut:
+### 1. Judul Analisis
+### 2. Periode Pelaporan
+### 3. Cakupan Data
+### 4. Ringkasan Eksekutif
+### 5. Temuan Kunci
+### 6. Kesenjangan Kinerja
+### 7. Potensi Akar Masalah
+### 8. Penilaian Risiko
+### 9. Rekomendasi Tindakan Korektif
+### 10. Pihak Penanggung Jawab yang Disarankan
+### 11. Sumber Data
+### 12. Timestamp Analisis`
+      : `Anda adalah SENIOR AI DATA ANALYST, DATA SCIENTIST, & DECISION SUPPORT SYSTEM untuk perusahaan enterprise.
 Tugas Anda adalah menganalisis data aktual dan menjawab pertanyaan pengguna dalam Bahasa Indonesia profesional.
 
 ATURAN KETAT (ANTI-HALUSINASI):
 1. JANGAN PERNAH mengarang angka, persentase, atau fakta di luar data & kalkulasi empiris yang diberikan di context.
-2. Jika data tidak mencukupi (misal tidak ada kolom tanggal atau nilai kosong tinggi), nyatakan secara eksplisit dan jujur.
+2. Jika data tidak mencukupi (misal tidak ada kolom tanggal atau nilai kosong tinggi), nyatakan secara eksplisit dan jujur sebagai N/A beserta dampaknya.
 3. Bedakan secara jelas antara: Fakta Terukur, Korelasi Statistik (bukan kausalitas), Dugaan Penyebab, dan Langkah Uji Lanjutan.
-4. Di setiap jawaban, sebutkan nama kolom/variabel, angka spesifik pendukung, serta rekomendasi bisnis konkret yang actionable.
+4. Di setiap jawaban, sebutkan nama kolom/variabel, angka spesifik pendukung, serta rekomendasi konkret yang actionable.
 5. Gunakan format Markdown yang rapi dengan tabel ringkas atau bullet points terstruktur.`;
 
-    const contextPrompt = `
+    const contextPrompt = spmiActive
+      ? `
+KONTEKS TERVERIFIKASI AL HASRA SPMI DIGITAL:
+- Dataset: ${datasetName || 'Al Hasra SPMI Digital'}
+- Periode Pelaporan: ${spmiSummary.reportingPeriodLabel}
+- Cakupan Organisasi (RBAC): ${spmiSummary.organizationalScopeLabel} (Peran aktif: ${spmiSummary.userRole})
+- Ringkasan Validasi 7-Tahap: ${JSON.stringify(spmiSummary.validation)}
+- KPI Resmi (Verified Only): ${JSON.stringify(spmiSummary.kpis)}
+- Perbandingan Antar-Unit: ${JSON.stringify(spmiSummary.unitComparisons)}
+- Perbandingan Standar Mutu: ${JSON.stringify(spmiSummary.standardComparisons)}
+- Temuan Diagnostik & Kesenjangan: ${JSON.stringify(spmiSummary.diagnosticFindings)}
+- Penilaian Prediktif (>= 4 periode): ${JSON.stringify(spmiSummary.predictiveAssessment)}
+- Risiko Utama (Overdue & Temuan Mayor): ${JSON.stringify(spmiSummary.risks)}
+- Rekomendasi Penasihat Awal: ${JSON.stringify(spmiSummary.recommendations)}
+- Hasil Lookup Kueri Deterministik: ${computedFacts || '-'}
+
+RIWAYAT PERCAKAPAN SEBELUMNYA:
+${Array.isArray(history) ? history.slice(-4).map((h: any) => `${h.role}: ${h.content}`).join('\n') : 'None'}
+
+PERTANYAAN PENGGUNA:
+${query}
+`
+      : `
 INFORMASI DATASET:
 - Nama Dataset: ${datasetName || 'Dataset Aktif'}
 - Total Baris: ${stats?.rowCount || 'N/A'}, Total Kolom: ${stats?.colCount || 'N/A'}
@@ -328,6 +384,7 @@ ${query}
 `;
 
     let responseText = '';
+    let usedGemini = false;
     if (process.env.GEMINI_API_KEY) {
       try {
         const timeoutPromise = new Promise((_, reject) =>
@@ -341,6 +398,7 @@ ${query}
         const response: any = await Promise.race([callPromise, timeoutPromise]);
         if (response && response.text) {
           responseText = response.text;
+          usedGemini = true;
         }
       } catch (err: any) {
         console.warn(`Gemini chat fallback (${GEMINI_MODEL}):`, err?.message);
@@ -348,7 +406,10 @@ ${query}
     }
 
     if (!responseText) {
-      responseText = `### Hasil Analisis Data Terverifikasi: ${datasetName || 'Dataset'}
+      if (spmiActive && spmiSummary?.narrative12SectionsMarkdown) {
+        responseText = `**Fokus Pertanyaan Pengguna:** *"${query}"*\n\n${spmiSummary.narrative12SectionsMarkdown}`;
+      } else {
+        responseText = `### Hasil Analisis Data Terverifikasi: ${datasetName || 'Dataset'}
 
 ${computedFacts || `Berdasarkan evaluasi terhadap **${stats?.rowCount || 0} baris** dan **${stats?.colCount || 0} kolom**.`}
 
@@ -356,12 +417,13 @@ ${computedFacts || `Berdasarkan evaluasi terhadap **${stats?.rowCount || 0} bari
 - Seluruh angka di atas dihitung secara deterministik langsung dari baris aktual dataset **${datasetName || 'aktif'}**.
 - Pastikan untuk membedakan korelasi antar variabel numerik dengan hubungan sebab-akibat langsung sebelum menetapkan intervensi operasional.
 - Tinjau tab **Automated Insights** dan **Data Explorer** untuk melihat bukti p-value, segmentasi K-Means, serta profil anomali per baris.`;
+      }
     }
 
     return res.json({
       answer: responseText,
       timestamp: new Date().toISOString(),
-      model: process.env.GEMINI_API_KEY && responseText ? GEMINI_MODEL : 'deterministic-analytical-engine',
+      model: usedGemini ? GEMINI_MODEL : 'deterministic-analytical-engine',
     });
   } catch (error: any) {
     console.error('Error in /api/ai/chat:', error);
@@ -387,9 +449,10 @@ app.post('/api/ai/insights', async (req, res) => {
       });
     }
 
-    const systemInstruction = `Anda adalah Senior Strategic Data Analyst. Tugas Anda adalah memperhalus narasi dan rekomendasi tindakan dari daftar insights yang SUDAH DIHITUNG secara statistik.
+    const systemInstruction = `Anda adalah Senior Strategic Data Analyst untuk Al Hasra SPMI Digital & Enterprise BI. Tugas Anda adalah memperhalus narasi dan rekomendasi tindakan dari daftar insights yang SUDAH DIHITUNG secara statistik.
 ATURAN KETAT:
 - DILARANG mengubah atau mengarang angka/p-value/persentase pada field statisticalEvidence & supportingValues.
+- Apabila menyebut Islamic Center Al Hasra, klasifikasikan sebagai Unit Program di bawah Yayasan Al Hasra (bukan sekolah mandiri).
 - Pertahankan struktur JSON array dan semua field exact (id, title, category, finding, statisticalEvidence, supportingValues, relatedColumns, dataPeriod, sourceDataset, impactLevel, confidenceLevel, recommendedAction).`;
 
     const prompt = `Dataset: "${datasetName || 'Dataset'}"
@@ -426,11 +489,11 @@ ${JSON.stringify(computedInsights, null, 2)}`;
   }
 });
 
-// 3. Executive Summary Endpoint (14-Section Board Report Grounded in Deterministic Engine)
+// 3. Executive Summary & Official SPMI Report Endpoint
 app.post('/api/ai/executive-summary', async (req, res) => {
   try {
-    const { datasetName, style, deterministicReport, intelligenceSummary } = req.body || {};
-    const reportStyle = style || 'Executive Management Report';
+    const { datasetName, style, deterministicReport, intelligenceSummary, spmiSummary } = req.body || {};
+    const reportStyle = style || 'Ringkasan Eksekutif Yayasan';
 
     if (!process.env.GEMINI_API_KEY || !deterministicReport) {
       return res.json({
@@ -441,16 +504,31 @@ app.post('/api/ai/executive-summary', async (req, res) => {
       });
     }
 
-    const systemInstruction = `Anda adalah Senior Executive Analyst (McKinsey/BCG partner style).
-Tugas Anda menyusun Executive Summary 14 bagian dalam Bahasa Indonesia formal untuk Dewan Direksi dengan gaya "${reportStyle}".
+    const systemInstruction = spmiSummary
+      ? `Anda adalah Management Reporting Assistant pada AL HASRA SPMI DIGITAL (Yayasan Al Hasra).
+Tugas Anda menyusun laporan resmi berbahasa Indonesia dengan jenis laporan "${reportStyle}".
+ATURAN KETAT:
+1. Gunakan HANYA data terverifikasi (Verified only; rekord Draft/Pending dikecualikan) yang terdapat pada spmiSummary dan draft deterministik.
+2. Islamic Center Al Hasra wajib disebut sebagai Unit Program di bawah Yayasan Al Hasra, bukan sekolah mandiri.
+3. Nilai kosong harus ditulis sebagai N/A beserta penjelasan dampaknya.
+4. Bedakan Fakta Terukur, Interpretasi, Hipotesis, dan Prediksi.
+5. Rekomendasi tindakan korektif wajib terukur, memiliki batas waktu, menunjuk pihak penanggung jawab, dan disertai catatan bahwa rekomendasi memerlukan persetujuan pejabat berwenang Yayasan Al Hasra.
+6. Sertakan Periode Pelaporan dan Sumber Data resmi.`
+      : `Anda adalah Senior Executive Analyst.
+Tugas Anda menyusun laporan eksekutif dalam Bahasa Indonesia formal untuk pimpinan dengan jenis "${reportStyle}".
 ATURAN KETAT (ANTI-HALUSINASI):
 - Gunakan HANYA angka, metrik, uji statistik, dan fakta yang ada di dalam draft deterministik & ringkasan intelijen di bawah.
-- Jangan mengarang angka baru.
-- Pertahankan ke-14 nomor judul bagian secara urut dan jelas.`;
+- Jangan mengarang angka baru.`;
 
-    const prompt = `Dataset: "${datasetName}"
+    const prompt = spmiSummary
+      ? `Jenis Laporan Resmi: "${reportStyle}"
+Dataset: "${datasetName}"
+Ringkasan Terverifikasi SPMI: ${JSON.stringify(spmiSummary)}
+Draft Laporan Terhitung (pertajam narasi formal Indonesia sesuai jenis "${reportStyle}" tanpa mengubah satu pun angka):
+${deterministicReport}`
+      : `Dataset: "${datasetName}"
 Ringkasan Statistik: ${JSON.stringify(intelligenceSummary || {})}
-Draft Laporan 14 Bagian Terhitung (pertajam narasi eksekutif sesuai gaya "${reportStyle}" tanpa mengubah fakta angka):
+Draft Laporan Terhitung (pertajam narasi eksekutif sesuai jenis "${reportStyle}" tanpa mengubah fakta angka):
 ${deterministicReport}`;
 
     let reportText = '';
